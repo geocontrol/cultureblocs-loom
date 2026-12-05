@@ -61,7 +61,8 @@ both over HTTPS (`tailscale serve`). Each address keeps its own copy of Loom's
 data.
 
     node --test app/test/*.test.mjs        # the app's tests, no dependencies (Node ≥ 22.7)
-    scripts/vendor-sdk.sh                  # refresh app/vendor from ../cultureblocs-string
+    scripts/vendor-sdk.sh                  # refresh app/vendor/*.js from ../cultureblocs-string
+    python3 scripts/sync_lexicons.py       # sync app/vendor/lexicons to the ref in lexicons.lock
 
 `app/test/store.html` (served at `/test/store.html`) runs the storage
 contract against the browser's real IndexedDB.
