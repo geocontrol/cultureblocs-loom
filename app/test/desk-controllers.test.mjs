@@ -11,6 +11,7 @@ import { itemUri } from '../lib/keys.js';
 import { createMemStore } from '../lib/memstore.js';
 import { mountEditor, startingBody } from '../ui/editor.js';
 import { localInput } from '../ui/view-form.js';
+import { stripBead } from '../vendor/strip.js';
 import { mountDay, mountSend, mountTopbar, sendAll } from '../ui/pages.js';
 import { mountSettings } from '../ui/settings.js';
 import { mountString } from '../ui/string.js';
@@ -30,7 +31,12 @@ function fakeRoot(fields = []) {
     addEventListener: (t, f) => { listeners[t] = f; },
     removeEventListener: (t) => { delete listeners[t]; },
     querySelector: () => null,
-    querySelectorAll: (sel) => (sel === 'form.editor [name]' || sel === '.feeds [name]' ? self.fields : []),
+    sourceRows: [],   // one array of fields per fieldset.source
+    querySelectorAll: (sel) => {
+      if (sel === 'form.editor [name]' || sel === '.feeds [name]') return self.fields;
+      if (sel === 'fieldset.source') return self.sourceRows.map((row) => ({ querySelectorAll: () => row }));
+      return [];
+    },
     fire: (t, target) => listeners[t]?.({ target, preventDefault() {} }),
   };
   return self;
@@ -920,4 +926,47 @@ test('a renamed mask is what gets written, and the untouched one survives', asyn
   // `M` is a full replace, so the whole wardrobe travels: the edited mask with
   // its new name and colour, and `gig` exactly as it came off the device.
   assert.equal(ctx.written.at(-1), 'arthouse|13|31|45\ngig|200|40|90\n.\n');
+});
+
+test('sources are added, filled in, removed and saved; a blank row is never saved; the strip withholds a private person', async () => {
+  const ctx = await context();
+  const key = ctx.loom.newKey(BEAD);
+  const root = fakeRoot([field('kind', 'visit'), field('text', 'Late opening, free entry.')]);
+  await mountEditor(root, ctx, { key, isNew: true });
+  assert.match(root.innerHTML, /add a source/);
+  for (let i = 0; i < 4; i++) await root.fire('click', button('add-source'));
+  assert.equal((root.innerHTML.match(/<fieldset class="source"/g) || []).length, 4);
+  root.sourceRows = [
+    [field('role', 'source'), field('type', 'pressRelease'), field('name', 'Gallery press release'),
+      field('uri', 'https://gallery.test/press'), field('license', 'CC-BY-4.0'), field('retrievedAt', '2026-12-10'), field('note', ''), field('did', '')],
+    [field('role', 'via'), field('type', 'person'), field('name', 'A neighbour'), field('uri', ''), field('license', ''),
+      field('retrievedAt', ''), field('note', ''), field('did', '')],
+    [field('role', 'via'), field('type', 'mailingList'), field('name', 'Gallery mailing list')],
+    [field('role', 'source'), field('type', ''), field('name', ''), field('uri', '')],
+  ];
+  await root.fire('input', root.fields[1]);
+  await root.fire('click', button('remove-source', {}, { '[data-source]': { dataset: { source: '2' } } }));
+  root.sourceRows.splice(2, 1);
+  await root.fire('click', button('save'));
+  const saved = await ctx.store.getRecord(key);
+  assert.deepEqual(saved.body.sources, [
+    { role: 'source', type: 'pressRelease', name: 'Gallery press release', uri: 'https://gallery.test/press',
+      license: 'CC-BY-4.0', retrievedAt: '2026-12-10T00:00:00Z' },
+    { role: 'via', type: 'person', name: 'A neighbour' },
+  ], 'the removed row is gone and the blank row was not saved');
+  assert.deepEqual(ctx.loom.validate(BEAD, saved.body), []);
+  assert.deepEqual(stripBead(saved.body).sources.map((x) => x.name), ['Gallery press release'],
+    'the neighbour stays on the String: a person publishes only with a DID');
+});
+
+test('a source row added and left blank leaves no sources at all', async () => {
+  const ctx = await context();
+  const key = ctx.loom.newKey(BEAD);
+  const root = fakeRoot([field('kind', 'visit'), field('text', 'Quiet.')]);
+  await mountEditor(root, ctx, { key, isNew: true });
+  await root.fire('click', button('add-source'));
+  root.sourceRows = [[field('role', 'source'), field('name', '')]];
+  await root.fire('input', root.fields[1]);
+  await root.fire('click', button('save'));
+  assert.equal('sources' in (await ctx.store.getRecord(key)).body, false);
 });

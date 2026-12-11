@@ -3,6 +3,7 @@ import { aboutLabel } from '../lib/day.js';
 import { html } from './html.js';
 import { KINDS, footerView, linksText, list, localInput, photosView, placeName, problemsView, provenanceView, restoredView } from './view-form.js';
 import { refsView } from './view-refs.js';
+import { sourcesView } from './view-sources.js';
 
 const BEAD = 'com.cultureblocs.bead';
 
@@ -46,6 +47,7 @@ export function beadFormView(state) {
       ${photosView(body.media, urls)}
       <label>links, one per line: url | label <textarea name="links" rows="2">${linksText(body.links)}</textarea></label>
       <fieldset><legend>refs — what this is about</legend>${refsView(body.refs, body.note || '')}</fieldset>
+      <fieldset><legend>sources — where this came from</legend>${sourcesView(body.sources)}</fieldset>
       ${provenanceView(record)}
       <div class="problems-slot">${problemsView(problems)}</div>
       ${footerView({ record, problems, dirtyDraft, locked })}

@@ -22,6 +22,7 @@ import { bodyFromFields, fromLocalInput, problemsView, readOnlyView } from './vi
 import { conflictView, deleteView, deletedView } from './view-panels.js';
 import { counterView, postLimit, postReady, publishView, syndicationNotice } from './view-publish.js';
 import { publishHint, refFromFields } from './view-refs.js';
+import { sourceFromFields, sourceHint, withoutBlankSources } from './view-sources.js';
 import { strandFormView } from './view-strand.js';
 import { errorLine, html, surfaceErrors } from './html.js';
 
@@ -153,6 +154,10 @@ export async function mountEditor(root, ctx, { key, day = '', isNew = false }) {
       const hint = root.querySelector(`[data-hint="${i}"]`);
       if (hint) hint.textContent = publishHint(ref);
     });
+    list(state.body.sources).forEach((source, i) => {
+      const hint = root.querySelector(`[data-source-hint="${i}"]`);
+      if (hint) hint.textContent = sourceHint(source);
+    });
   }
 
   function showError(message) {
@@ -201,7 +206,7 @@ export async function mountEditor(root, ctx, { key, day = '', isNew = false }) {
 
   function readFields() {
     const f = {};
-    root.querySelectorAll('form.editor [name]').forEach((el) => { if (!el.closest('fieldset.ref')) f[el.name] = el.value; });
+    root.querySelectorAll('form.editor [name]').forEach((el) => { if (!el.closest('fieldset.ref, fieldset.source')) f[el.name] = el.value; });
     return f;
   }
 
@@ -244,6 +249,12 @@ export async function mountEditor(root, ctx, { key, day = '', isNew = false }) {
     const after = next[textField(type)] || '';
     const carried = after !== before ? reanchor(before, after, refs) : refs;
     if (carried.length) next.refs = carried; else delete next.refs;
+    const sources = [...root.querySelectorAll('fieldset.source')].map((fs, i) => {
+      const f = {};
+      fs.querySelectorAll('[name]').forEach((el) => { f[el.name] = el.value; });
+      return sourceFromFields(f, state.body.sources?.[i]);
+    });
+    if (sources.length) next.sources = sources; else delete next.sources;
     state.body = next;
     scheduleDraft();
     refreshInPlace();
@@ -256,6 +267,7 @@ export async function mountEditor(root, ctx, { key, day = '', isNew = false }) {
 
   async function save(expectUpdatedAt = base) {
     await settleDrafts();
+    state.body = withoutBlankSources(state.body);   // a source row added but never filled in
     try {
       if (record) record = await ctx.loom.save(key, state.body, { expectUpdatedAt });
       else if (type === STRAND) record = await ctx.loom.createStrand(key, state.body);
@@ -395,6 +407,11 @@ export async function mountEditor(root, ctx, { key, day = '', isNew = false }) {
     }
     if (action === 'add-ref') {
       state.body.refs = [...list(state.body.refs), { type: 'work', role: 'subject', descriptor: { label: '' } }];
+    } else if (action === 'add-source') {
+      state.body.sources = [...list(state.body.sources), { role: 'source' }];
+    } else if (action === 'remove-source') {
+      state.body.sources.splice(Number(button.closest('[data-source]').dataset.source), 1);
+      if (!state.body.sources.length) delete state.body.sources;
     } else if (action === 'remove-ref') {
       state.body.refs.splice(refIndex, 1);
       if (!state.body.refs.length) delete state.body.refs;

@@ -105,6 +105,9 @@ pre{margin:0;white-space:pre-wrap;font:12px var(--mono)}
 .ref{background:var(--paper)}
 .ref .row label{flex:1 1 9rem}
 .ref .hint{font:12px var(--mono);color:var(--faint);margin:.2rem 0}
+.source{background:var(--paper)}
+.source .row label{flex:1 1 9rem}
+.source .hint{font:12px var(--mono);color:var(--faint);margin:.2rem 0}
 .conflict{border:1px solid var(--encounter);border-radius:6px;padding:.6rem .8rem;margin:.6rem 0}
 .conflict h3{margin:0 0 .4rem;font-size:1rem}
 .conflict table{width:100%;border-collapse:collapse;margin:.4rem 0}
