@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { esc, html, raw } from '../ui/html.js';
 import { publishHint, refFromFields, refsView } from '../ui/view-refs.js';
+import { isBlankSource, sourceFromFields, sourceHint, sourcesView, withoutBlankSources } from '../ui/view-sources.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { APP } from './helpers.mjs';
@@ -42,4 +43,50 @@ test('the refs editor carries no inline styles or inline event handlers (the CSP
 test('index.html declares the content security policy', () => {
   const page = readFileSync(join(APP, 'index.html'), 'utf8');
   assert.match(page, /<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; connect-src \*; worker-src 'self'; manifest-src 'self'">/);
+});
+
+test('sourceHint says what the strip would withhold', () => {
+  assert.match(sourceHint({ role: 'source' }), /empty/);
+  assert.match(sourceHint({ role: 'via', type: 'person', name: 'Sam' }), /a person is named only by their DID/);
+  assert.match(sourceHint({ role: 'via', name: 'Sam from work' }), /bare name/);
+  assert.match(sourceHint({ role: 'via', type: 'person', name: 'Pat', did: 'not-a-did' }), /a person is named only/);
+  assert.match(sourceHint({ role: 'source', type: 'website', uri: 'https://v.test', did: 'nope' }), /publishes, but the DID is not well-formed/);
+  assert.match(sourceHint({ role: 'source', type: 'record', name: 'x', record: { uri: 'spine://local/1' } }), /not a published at:\/\/ record/);
+  assert.equal(sourceHint({ role: 'via', type: 'mailingList', name: 'Gallery list' }), 'publishes as shown');
+  assert.equal(sourceHint({ role: 'via', type: 'person', name: 'Alex', did: 'did:plc:alex' }), 'publishes as shown');
+});
+
+test('sourceFromFields reads a row, keeps the record and the time read when the date is unchanged', () => {
+  const prev = { role: 'via', type: 'socialPost', record: { uri: 'at://did:plc:f/com.cultureblocs.bead/1', cid: 'bafy' },
+    retrievedAt: '2026-12-10T18:30:00Z', futureField: 1 };
+  const same = sourceFromFields({ role: 'via', type: ' socialPost ', name: ' A friend’s post ', retrievedAt: '2026-12-10' }, prev);
+  assert.deepEqual(same, { record: prev.record, futureField: 1, role: 'via', type: 'socialPost', name: 'A friend’s post',
+    retrievedAt: '2026-12-10T18:30:00Z' });
+  assert.equal(sourceFromFields({ role: 'via', retrievedAt: '2026-12-11' }, prev).retrievedAt, '2026-12-11T00:00:00Z');
+  assert.equal('retrievedAt' in sourceFromFields({ role: 'via', retrievedAt: '' }, prev), false);
+  assert.equal(sourceFromFields({ role: 'rumour', name: 'x' }).role, 'source');
+  assert.equal('uri' in sourceFromFields({ role: 'source', uri: '   ' }), false);
+});
+
+test('blank sources are dropped on save, and an all-blank list goes', () => {
+  assert.equal(isBlankSource({ role: 'via' }), true);
+  assert.equal(isBlankSource({ role: 'via', note: 'x' }), false);
+  assert.deepEqual(withoutBlankSources({ note: 'n', sources: [{ role: 'source' }, { role: 'via', name: 'List', type: 'mailingList' }] }),
+    { note: 'n', sources: [{ role: 'via', name: 'List', type: 'mailingList' }] });
+  assert.deepEqual(withoutBlankSources({ note: 'n', sources: [{ role: 'source' }] }), { note: 'n' });
+  assert.deepEqual(withoutBlankSources({ note: 'n' }), { note: 'n' });
+});
+
+test('sourcesView shows each source, escapes it, and shows a record it came from', () => {
+  const out = String(sourcesView([
+    { role: 'via', type: 'mailingList', name: '<b>List</b>', retrievedAt: '2026-12-10T18:30:00Z' },
+    { role: 'source', type: 'record', record: { uri: 'at://did:plc:f/com.cultureblocs.bead/1' } },
+  ]));
+  assert.equal((out.match(/<fieldset class="source"/g) || []).length, 2);
+  assert.match(out, /&lt;b&gt;List&lt;\/b&gt;/);
+  assert.doesNotMatch(out, /<b>List/);
+  assert.match(out, /value="2026-12-10"/);
+  assert.match(out, /<option value="via" selected>/);
+  assert.match(out, /from the record<\/span> <code class="uri">at:\/\/did:plc:f/);
+  assert.match(String(sourcesView(undefined)), /add a source/);
 });

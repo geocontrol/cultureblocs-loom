@@ -6,6 +6,7 @@ import { keyFromItemUri } from '../lib/keys.js';
 import { html } from './html.js';
 import { footerView, hhmm, linksText, list, placeName, problemsView, provenanceView, restoredView } from './view-form.js';
 import { refsView } from './view-refs.js';
+import { sourcesView } from './view-sources.js';
 
 const STRAND = 'com.cultureblocs.strand';
 
@@ -37,6 +38,7 @@ export function strandFormView(state) {
       </fieldset>
       <label>links, one per line: url | label <textarea name="links" rows="2">${linksText(body.links)}</textarea></label>
       <fieldset><legend>refs — what this is about</legend>${refsView(body.refs, body.narrative || '')}</fieldset>
+      <fieldset><legend>sources — where this came from</legend>${sourcesView(body.sources)}</fieldset>
       ${provenanceView(record)}
       <div class="problems-slot">${problemsView(problems)}</div>
       ${footerView({ record, problems, dirtyDraft, locked })}

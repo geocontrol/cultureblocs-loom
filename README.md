@@ -29,9 +29,13 @@ One page, one codebase:
     Publish    what is public, what has drifted, what to send
 
 One way in: a **bead, whole** — kind, time, note, tags, place, photos,
-links and refs in one form, saved once — or a **strand** that strings
+links, refs and sources in one form, saved once — or a **strand** that strings
 beads together, built by ticking them in the String column. Any bead or
 strand can be edited or deleted; its provenance never changes.
+**Sources** say where a bead's or strand's information came from (a press
+release, the venue's site) or who passed it on (a mailing list, a friend's
+post). Each says, as you type, whether it will publish: a person publishes
+only with their DID, and a bare name stays on your String.
 
 ## Running it
 
