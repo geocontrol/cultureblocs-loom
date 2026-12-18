@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BEAD, Conflict, InvalidRecord, STRAND, openLoom, whyNotDeletable } from '../lib/envelope.js';
+import { BEAD, Conflict, InvalidRecord, LOOM_CLIENT, STRAND, openLoom, whyNotDeletable } from '../lib/envelope.js';
 import { itemUri } from '../lib/keys.js';
 import { isTid } from '../lib/tid.js';
 import { createMemStore } from '../lib/memstore.js';
@@ -314,4 +314,31 @@ test('saving a strand keeps its first-made time and files it by its day, not the
   const saved = await l.save(s.key, { ...s.body, title: 'retitled', createdAt: '2026-10-29T09:00:00Z' });
   assert.equal(saved.createdAt, s.createdAt);
   assert.equal(saved.day, '2026-09-14');
+});
+
+const AURACLES = { role: 'client', type: 'app', name: 'Auracles', uri: 'https://auracles.example' };
+const PRESS = { role: 'source', type: 'pressRelease', name: 'Press release', uri: 'https://gallery.example/press' };
+
+test('every bead and strand made in Loom carries Loom as its client source', async () => {
+  const { loom: l } = await loom();
+  const b = await bead(l, { sources: [PRESS] });
+  assert.deepEqual(b.body.sources, [PRESS, LOOM_CLIENT], 'other sources first, in order; Loom last');
+  const s = await strand(l, [b.key]);
+  assert.deepEqual(s.body.sources, [LOOM_CLIENT], 'a record with no sources gets Loom alone');
+  assert.deepEqual(l.validate(BEAD, b.body), []);
+});
+
+test('saving in Loom replaces another app\'s client entry with Loom\'s, and keeps the other sources', async () => {
+  const { loom: l } = await loom();
+  const b = await bead(l);
+  const edited = { ...b.body, note: 'edited', sources: [AURACLES, PRESS, { ...LOOM_CLIENT }] };
+  const saved = await l.save(b.key, edited, { expectUpdatedAt: b.updatedAt });
+  assert.deepEqual(saved.body.sources, [PRESS, LOOM_CLIENT], 'exactly one client: Loom');
+});
+
+test('a bead adopted from a device is not stamped: Loom did not write it', async () => {
+  const { loom: l } = await loom();
+  const env = await l.adoptBead(l.newKey(BEAD), { $type: BEAD, createdAt: '2026-09-14T18:30:00Z', kind: 'bloc',
+    provenance: { app: 'culturebloc', mintedAt: '2026-09-14T18:30:00Z' } });
+  assert.equal('sources' in env.body, false);
 });

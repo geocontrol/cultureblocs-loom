@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BACKUP_TYPE } from '../lib/backup.js';
-import { BEAD, STRAND, openLoom } from '../lib/envelope.js';
+import { BEAD, LOOM_CLIENT, STRAND, openLoom } from '../lib/envelope.js';
 import { runImport } from '../lib/importer.js';
 import { itemUri } from '../lib/keys.js';
 import { createMemStore } from '../lib/memstore.js';
@@ -953,13 +953,14 @@ test('sources are added, filled in, removed and saved; a blank row is never save
     { role: 'source', type: 'pressRelease', name: 'Gallery press release', uri: 'https://gallery.test/press',
       license: 'CC-BY-4.0', retrievedAt: '2026-12-10T00:00:00Z' },
     { role: 'via', type: 'person', name: 'A neighbour' },
-  ], 'the removed row is gone and the blank row was not saved');
+    LOOM_CLIENT,
+  ], 'the removed row is gone, the blank row was not saved, and Loom is the client');
   assert.deepEqual(ctx.loom.validate(BEAD, saved.body), []);
-  assert.deepEqual(stripBead(saved.body).sources.map((x) => x.name), ['Gallery press release'],
+  assert.deepEqual(stripBead(saved.body).sources.map((x) => x.name), ['Gallery press release', 'Loom'],
     'the neighbour stays on the String: a person publishes only with a DID');
 });
 
-test('a source row added and left blank leaves no sources at all', async () => {
+test('a source row added and left blank leaves only Loom as client', async () => {
   const ctx = await context();
   const key = ctx.loom.newKey(BEAD);
   const root = fakeRoot([field('kind', 'visit'), field('text', 'Quiet.')]);
@@ -968,5 +969,25 @@ test('a source row added and left blank leaves no sources at all', async () => {
   root.sourceRows = [[field('role', 'source'), field('name', '')]];
   await root.fire('input', root.fields[1]);
   await root.fire('click', button('save'));
-  assert.equal('sources' in (await ctx.store.getRecord(key)).body, false);
+  assert.deepEqual((await ctx.store.getRecord(key)).body.sources, [LOOM_CLIENT]);
+});
+
+test('a record from another app shows its client as a line, not a row; rows still map to the right sources', async () => {
+  const ctx = await context();
+  const key = ctx.loom.newKey(BEAD);
+  const press = { role: 'source', type: 'pressRelease', name: 'Press release', uri: 'https://gallery.test/press' };
+  const auracles = { role: 'client', type: 'app', name: 'Auracles', uri: 'https://auracles.test' };
+  const made = await ctx.loom.createBead(key, { kind: 'visit', note: 'n' });
+  await ctx.store.putRecord({ ...made, body: { ...made.body, sources: [auracles, press] } });   // as an import would leave it
+  const root = fakeRoot([field('kind', 'visit'), field('text', 'n')]);
+  await mountEditor(root, ctx, { key });
+  assert.equal((root.innerHTML.match(/<fieldset class="source"/g) || []).length, 1, 'one row: the press release');
+  assert.match(root.innerHTML, /Written with Auracles\. Saving here replaces it with Loom\./);
+  root.sourceRows = [[field('role', 'source'), field('type', 'pressRelease'), field('name', 'Press release, corrected'),
+    field('uri', 'https://gallery.test/press')]];
+  await root.fire('input', root.fields[1]);
+  await root.fire('click', button('save'));
+  const saved = await ctx.store.getRecord(key);
+  assert.deepEqual(saved.body.sources, [{ ...press, name: 'Press release, corrected' }, LOOM_CLIENT]);
+  assert.match(root.innerHTML, /Written with Loom/);
 });
