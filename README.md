@@ -35,7 +35,11 @@ strand can be edited or deleted; its provenance never changes.
 **Sources** say where a bead's or strand's information came from (a press
 release, the venue's site) or who passed it on (a mailing list, a friend's
 post). Each says, as you type, whether it will publish: a person publishes
-only with their DID, and a bare name stays on your String.
+only with their DID, and a bare name stays on your String. Every bead or
+strand saved in Loom also names Loom as its `client` (lexicons 1.2.0): the
+app it was written with. It publishes, and it replaces another app's client
+entry (Auracles, say) when you edit that app's record here. Beads adopted
+from a device are not stamped: Loom did not write them.
 
 ## Running it
 

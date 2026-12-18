@@ -22,7 +22,7 @@ import { bodyFromFields, fromLocalInput, problemsView, readOnlyView } from './vi
 import { conflictView, deleteView, deletedView } from './view-panels.js';
 import { counterView, postLimit, postReady, publishView, syndicationNotice } from './view-publish.js';
 import { publishHint, refFromFields } from './view-refs.js';
-import { sourceFromFields, sourceHint, withoutBlankSources } from './view-sources.js';
+import { isClient, sourceFromFields, sourceHint, withoutBlankSources } from './view-sources.js';
 import { strandFormView } from './view-strand.js';
 import { errorLine, html, surfaceErrors } from './html.js';
 
@@ -249,10 +249,16 @@ export async function mountEditor(root, ctx, { key, day = '', isNew = false }) {
     const after = next[textField(type)] || '';
     const carried = after !== before ? reanchor(before, after, refs) : refs;
     if (carried.length) next.refs = carried; else delete next.refs;
-    const sources = [...root.querySelectorAll('fieldset.source')].map((fs, i) => {
+    // One row per source in order, except a client entry: it has no row (it
+    // shows as a read-only line) and is carried over as it is.
+    const rows = [...root.querySelectorAll('fieldset.source')];
+    const sources = list(state.body.sources).map((prev) => {
+      if (isClient(prev)) return prev;
+      const fs = rows.shift();
+      if (!fs) return prev;
       const f = {};
       fs.querySelectorAll('[name]').forEach((el) => { f[el.name] = el.value; });
-      return sourceFromFields(f, state.body.sources?.[i]);
+      return sourceFromFields(f, prev);
     });
     if (sources.length) next.sources = sources; else delete next.sources;
     state.body = next;

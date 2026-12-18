@@ -19,6 +19,20 @@ export const STRAND = 'com.cultureblocs.strand';
 export const EDITABLE = [BEAD, STRAND];
 const PUBLISHED = ['published', 'edited'];
 
+/* The `client` source (lexicons 1.2.0) every record made or edited here
+ * carries: Loom is the app the author wrote it with. Loom has no public site,
+ * so the link is its repository. */
+export const LOOM_CLIENT = Object.freeze({
+  role: 'client', type: 'app', name: 'Loom', uri: 'https://github.com/geocontrol/cultureblocs-loom',
+});
+
+/* The body with Loom as its one client: an app that edits a record replaces
+ * any other client entry with its own. Other sources keep their order. */
+export function withLoomClient(body) {
+  const others = (Array.isArray(body?.sources) ? body.sources : []).filter((s) => s?.role !== 'client');
+  return { ...body, sources: [...others, { ...LOOM_CLIENT }] };
+}
+
 export class InvalidRecord extends Error {
   constructor(problems) {
     super(`record is not valid: ${problems.join('; ')}`);
@@ -100,9 +114,11 @@ export async function openLoom({ store, registry, now = () => Date.now(), newDev
 
   /* Replace a record's body. `expectUpdatedAt` is the updatedAt the editor
    * loaded; if the stored record has moved on, nothing is written. Provenance
-   * is fixed: a body that changes it is refused. Editing a proposal keeps it;
+   * is fixed: a body that changes it is refused. Loom becomes the record's
+   * client (withLoomClient), replacing any other app's. Editing a proposal keeps it;
    * saving a Phase 1 draft that never reached the String keeps it too. */
-  async function save(key, body, { expectUpdatedAt } = {}) {
+  async function save(key, edited, { expectUpdatedAt } = {}) {
+    const body = withLoomClient(edited);
     const current = await store.getRecord(key);
     if (!current) throw new Error(`no record ${key}`);
     if (current.deleted) throw new Error(`${key} is deleted: undo the delete to edit it`);
@@ -152,14 +168,14 @@ export async function openLoom({ store, registry, now = () => Date.now(), newDev
      * provenance records the save, and whether the time was left at now. */
     createBead(key, body, { timeAnchored = true } = {}) {
       const at = iso();
-      const full = { ...body, $type: BEAD, createdAt: body.createdAt || at,
-        provenance: { app: 'loom', device: deviceId, mintedAt: at, timeAnchored } };
+      const full = withLoomClient({ ...body, $type: BEAD, createdAt: body.createdAt || at,
+        provenance: { app: 'loom', device: deviceId, mintedAt: at, timeAnchored } });
       return create(key, BEAD, full, at);
     },
     /* A strand, whole: made now, for the day in its body. */
     createStrand(key, body) {
       const at = iso();
-      return create(key, STRAND, { ...body, $type: STRAND, createdAt: at, items: list(body.items) }, at);
+      return create(key, STRAND, withLoomClient({ ...body, $type: STRAND, createdAt: at, items: list(body.items) }), at);
     },
 
     /* A bead minted on a device and pulled in over serial. It arrives whole

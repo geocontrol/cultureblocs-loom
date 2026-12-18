@@ -1,14 +1,26 @@
 /* The sources editor: where a bead's or strand's information came from
- * (role `source`), who or what passed it on (role `via`), or the app it was
- * published with (role `client`, lexicons 1.2.0), one row each, and what the
- * strip would publish. com.cultureblocs.defs#source. Pure. */
+ * (role `source`) or who or what passed it on (role `via`), one row each,
+ * and what the strip would publish. com.cultureblocs.defs#source. Pure.
+ *
+ * The app it was written with (role `client`, lexicons 1.2.0) is not a row:
+ * Loom sets itself as client on every save (envelope.js withLoomClient), so
+ * a client entry shows as a line of text, and its index is never a fieldset. */
 import { stripSource } from '../vendor/strip.js';
 import { html } from './html.js';
 
 export const SOURCE_TYPES = ['website', 'publication', 'pressRelease', 'mailingList', 'socialPost',
   'broadcast', 'dataset', 'record', 'organisation', 'person', 'firsthand', 'app'];
-export const SOURCE_ROLES = ['source', 'via', 'client'];
+export const SOURCE_ROLES = ['source', 'via'];
 const roleOf = (role) => (SOURCE_ROLES.includes(role) ? role : 'source');
+export const isClient = (s) => s?.role === 'client';
+
+/* A client entry, in words: Loom's own, or another app's that saving replaces. */
+export function clientLine(source) {
+  const name = source?.name || 'an app';
+  return source?.name === 'Loom'
+    ? 'Written with Loom: set by Loom on every save, and published.'
+    : `Written with ${name}. Saving here replaces it with Loom.`;
+}
 const TEXT_FIELDS = ['type', 'name', 'uri', 'license', 'note', 'did'];
 const trim = (v) => String(v ?? '').trim();
 
@@ -38,14 +50,14 @@ export function sourcesView(sources) {
     <div class="sources">
       ${(Array.isArray(sources) ? sources : []).map((s, i) => {
         s = s && typeof s === 'object' ? s : {};
+        if (isClient(s)) return html`<p class="about client" data-client="${i}"><span class="label">client</span> ${clientLine(s)}</p>`;
         const recordUri = typeof s.record?.uri === 'string' ? s.record.uri : '';
         return html`
         <fieldset class="source" data-source="${i}">
           <div class="row">
             <label>role <select name="role">
               <option value="source" ${roleOf(s.role) === 'source' ? 'selected' : ''}>source: where it came from</option>
-              <option value="via" ${s.role === 'via' ? 'selected' : ''}>via: who passed it on</option>
-              <option value="client" ${s.role === 'client' ? 'selected' : ''}>client: the app it was published with</option></select></label>
+              <option value="via" ${s.role === 'via' ? 'selected' : ''}>via: who passed it on</option></select></label>
             <label>type <input name="type" list="source-types" value="${s.type || ''}"></label>
             <label>name <input name="name" maxlength="300" placeholder="the publication, list or account" value="${s.name || ''}"></label>
           </div>

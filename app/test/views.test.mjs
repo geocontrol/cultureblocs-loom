@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { esc, html, raw } from '../ui/html.js';
 import { publishHint, refFromFields, refsView } from '../ui/view-refs.js';
-import { isBlankSource, sourceFromFields, sourceHint, sourcesView, withoutBlankSources } from '../ui/view-sources.js';
+import { clientLine, isBlankSource, sourceFromFields, sourceHint, sourcesView, withoutBlankSources } from '../ui/view-sources.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { APP } from './helpers.mjs';
@@ -65,7 +65,7 @@ test('sourceFromFields reads a row, keeps the record and the time read when the 
   assert.equal(sourceFromFields({ role: 'via', retrievedAt: '2026-12-11' }, prev).retrievedAt, '2026-12-11T00:00:00Z');
   assert.equal('retrievedAt' in sourceFromFields({ role: 'via', retrievedAt: '' }, prev), false);
   assert.equal(sourceFromFields({ role: 'rumour', name: 'x' }).role, 'source');
-  assert.equal(sourceFromFields({ role: 'client', type: 'app', name: 'Auracles' }).role, 'client');
+  assert.equal(sourceFromFields({ role: 'client', name: 'x' }).role, 'source', 'client is Loom\'s to set, never a row\'s');
   assert.equal('uri' in sourceFromFields({ role: 'source', uri: '   ' }), false);
 });
 
@@ -92,9 +92,12 @@ test('sourcesView shows each source, escapes it, and shows a record it came from
   assert.match(String(sourcesView(undefined)), /add a source/);
 });
 
-test('a client source (lexicons 1.2.0) shows as client and publishes', () => {
-  const client = { role: 'client', type: 'app', name: 'Orbal', uri: 'https://orbal.example' };
-  assert.match(String(sourcesView([client])), /<option value="client" selected>/);
-  assert.doesNotMatch(String(sourcesView([client])), /<option value="source" selected>/);
-  assert.equal(sourceHint(client), 'publishes as shown');
+test('a client source (lexicons 1.2.0) is a read-only line, not a row, and the role list does not offer it', () => {
+  const orbal = { role: 'client', type: 'app', name: 'Orbal', uri: 'https://orbal.example' };
+  const out = String(sourcesView([orbal]));
+  assert.doesNotMatch(out, /<fieldset class="source"/);
+  assert.match(out, /Written with Orbal\. Saving here replaces it with Loom\./);
+  assert.doesNotMatch(String(sourcesView([{ role: 'source', name: 'x' }])), /value="client"/);
+  assert.match(clientLine({ role: 'client', name: 'Loom' }), /set by Loom on every save/);
+  assert.equal(sourceHint(orbal), 'publishes as shown');
 });
