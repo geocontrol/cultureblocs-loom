@@ -65,6 +65,7 @@ test('sourceFromFields reads a row, keeps the record and the time read when the 
   assert.equal(sourceFromFields({ role: 'via', retrievedAt: '2026-12-11' }, prev).retrievedAt, '2026-12-11T00:00:00Z');
   assert.equal('retrievedAt' in sourceFromFields({ role: 'via', retrievedAt: '' }, prev), false);
   assert.equal(sourceFromFields({ role: 'rumour', name: 'x' }).role, 'source');
+  assert.equal(sourceFromFields({ role: 'client', type: 'app', name: 'Auracles' }).role, 'client');
   assert.equal('uri' in sourceFromFields({ role: 'source', uri: '   ' }), false);
 });
 
@@ -89,4 +90,11 @@ test('sourcesView shows each source, escapes it, and shows a record it came from
   assert.match(out, /<option value="via" selected>/);
   assert.match(out, /from the record<\/span> <code class="uri">at:\/\/did:plc:f/);
   assert.match(String(sourcesView(undefined)), /add a source/);
+});
+
+test('a client source (lexicons 1.2.0) shows as client and publishes', () => {
+  const client = { role: 'client', type: 'app', name: 'Orbal', uri: 'https://orbal.example' };
+  assert.match(String(sourcesView([client])), /<option value="client" selected>/);
+  assert.doesNotMatch(String(sourcesView([client])), /<option value="source" selected>/);
+  assert.equal(sourceHint(client), 'publishes as shown');
 });

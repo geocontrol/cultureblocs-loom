@@ -1,12 +1,14 @@
 /* The sources editor: where a bead's or strand's information came from
- * (role `source`), or who or what passed it on (role `via`), one row each,
- * and what the strip would publish. com.cultureblocs.defs#source, lexicons
- * 1.1.0. Pure. */
+ * (role `source`), who or what passed it on (role `via`), or the app it was
+ * published with (role `client`, lexicons 1.2.0), one row each, and what the
+ * strip would publish. com.cultureblocs.defs#source. Pure. */
 import { stripSource } from '../vendor/strip.js';
 import { html } from './html.js';
 
 export const SOURCE_TYPES = ['website', 'publication', 'pressRelease', 'mailingList', 'socialPost',
-  'broadcast', 'dataset', 'record', 'organisation', 'person', 'firsthand'];
+  'broadcast', 'dataset', 'record', 'organisation', 'person', 'firsthand', 'app'];
+export const SOURCE_ROLES = ['source', 'via', 'client'];
+const roleOf = (role) => (SOURCE_ROLES.includes(role) ? role : 'source');
 const TEXT_FIELDS = ['type', 'name', 'uri', 'license', 'note', 'did'];
 const trim = (v) => String(v ?? '').trim();
 
@@ -41,8 +43,9 @@ export function sourcesView(sources) {
         <fieldset class="source" data-source="${i}">
           <div class="row">
             <label>role <select name="role">
-              <option value="source" ${s.role !== 'via' ? 'selected' : ''}>source: where it came from</option>
-              <option value="via" ${s.role === 'via' ? 'selected' : ''}>via: who passed it on</option></select></label>
+              <option value="source" ${roleOf(s.role) === 'source' ? 'selected' : ''}>source: where it came from</option>
+              <option value="via" ${s.role === 'via' ? 'selected' : ''}>via: who passed it on</option>
+              <option value="client" ${s.role === 'client' ? 'selected' : ''}>client: the app it was published with</option></select></label>
             <label>type <input name="type" list="source-types" value="${s.type || ''}"></label>
             <label>name <input name="name" maxlength="300" placeholder="the publication, list or account" value="${s.name || ''}"></label>
           </div>
@@ -72,7 +75,7 @@ export function sourceFromFields(fields, previous = {}) {
   for (const [k, v] of Object.entries(prev)) {
     if (!['role', 'retrievedAt', ...TEXT_FIELDS].includes(k)) source[k] = v;
   }
-  source.role = fields.role === 'via' ? 'via' : 'source';
+  source.role = roleOf(fields.role);
   for (const k of TEXT_FIELDS) if (trim(fields[k])) source[k] = trim(fields[k]);
   const day = trim(fields.retrievedAt);
   if (day) source.retrievedAt = dateOf(prev.retrievedAt) === day ? prev.retrievedAt : `${day}T00:00:00Z`;
